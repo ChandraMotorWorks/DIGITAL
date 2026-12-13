@@ -1,0 +1,10 @@
+# Local/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment secrets (do not put service-role keys in this project)
+.env
+.env.*
+!.env.example
