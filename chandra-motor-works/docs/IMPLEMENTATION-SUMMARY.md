@@ -1,27 +1,24 @@
-# Implementation summary — release 1.4.0
+# Implementation summary — release 1.5.0
 
 ## Delivered
 
-- The home page is product-first: active products, variants, categories, images, current prices and (when permitted) stock quantities grouped by unit. It no longer adds unlike units into a misleading total.
-- Product categories are displayed as compact horizontal icon tiles with product/variant counts. Catalogue filtering supports multiple selected categories. Product edit uses a horizontal category picker with the existing category preselected and saved through `category_id`.
-- Tag controls and tag management UI are removed. Existing tags/tag associations are not deleted and are carried through product/customer edits so saved records are not silently cleared.
-- Catalogue grid density defaults to 4 cards per row on desktop and 2 on phones. Users can adjust desktop density from 2–5 and phone density from 1–3. Stock phone cards use the same mobile density preference.
-- Stock supports compact location chips and status filters. Adjusting stock expands the editor inside the selected row/card; product and replenishment shortcuts retain their selected item/location. Movement history is collapsed inside the editor.
-- Price management retains inline, expandable slider/exact editing in the row/card.
-- Accent, sidebar, light/dark backgrounds and card surfaces are configurable. Advanced controls also configure main text, muted text and borders independently in Light and Dark modes. Text contrast on accent buttons and the sidebar is calculated from the selected colour; semantic success/warning/error colours remain separate.
-- A one-day cashbook history is grouped by hour and each transaction shows its local time to seconds. Daily balances remain visible. Export and print buttons wrap at phone widths.
-- Bumped the service-worker cache version to `1.4.0`.
+- Product cards now show one primary action, **Edit**. The Archive action is inside the product edit form; the stock shortcut was removed from the catalogue card.
+- Product density is a phone-only 1/2/3 button choice. There is no desktop-density control. Phone cards keep a square aspect ratio across the available choices.
+- Stock adjustment expands in the selected stock row/card. Stock In/Out, slider/exact quantity, optional reason and save are available in that context. The Save adjustment footer is sticky above the mobile bottom navigation. Successful saves update the current list in place.
+- Product and replenishment shortcuts continue passing their exact variant/location into the stock view. Find an item now presents a vertical searchable product list.
+- Price editing stays inline in the selected price row/card. Save/Cancel actions use a sticky footer and Price history is available within the expanded editor instead of as a separate prominent action.
+- Cashbook Records and Worker Comparison can be collapsed. Printing expands the required records sections first. Single-day cashbook transaction views remain grouped by hour with transaction times.
+- Light and Dark appearance settings retain separate page, surface, text, muted text and border palettes. The reset action restores professional defaults and two cards per phone row.
+- Fixed the stale undefined `oldVars` reference in the early theme preload so saved colours can be applied before the main app module loads.
+- Updated the PWA cache key to `cmw-app-v1.5.0`.
 
-## Files changed in this release
+## Preservation
 
-`index.html`, `css/styles.css`, `js/app.js`, `sw.js`, `package.json`, `tests/demo-workflows.mjs`, `README.md`, and the documentation in `docs/`.
+- No existing database table, column, RPC, RLS policy, authentication identity or UUID relationship was changed.
+- Existing stock adjustment, price update/history, archive, billing, cashbook and permission paths remain in place.
+- No customer, product, variant, stock movement, bill, payment or cashbook records were intentionally deleted or reset.
+- No new dependency or server infrastructure was added.
 
-The existing `js/services/store.js`, Supabase schema, SQL migrations, RPCs, RLS policies, role permissions and data relationships are carried forward unchanged from the previous release.
+## Database and deployment
 
-## Preservation notes
-
-No product, category, variant, stock, customer, cashbook, bill, payment, audit, image or tag record is deleted or reset. Product/customer tag relations remain stored but are no longer presented as editable UI controls. Quantities remain stored in each variant's existing unit and at each existing location.
-
-## Database impact
-
-No new migration is required for release 1.4.0. It uses existing `categories` and `application_settings` storage. The previous 20261213 cashbook/audit/permissions and 20261214 bill-line price-override migrations are still required if those prior features have not yet been installed. See `DEPLOYMENT.md`.
+No new SQL migration is required for 1.5.0. The previous cashbook/audit permissions and billing price-override migrations remain required when the related features are not already installed. See `DEPLOYMENT.md`.

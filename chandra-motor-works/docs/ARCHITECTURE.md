@@ -1,93 +1,96 @@
-# Chandra Motor Works — application architecture (release 1.4.0)
+# Chandra Motor Works — application architecture (release 1.5.0)
 
-## Runtime
+## Runtime and boundaries
 
 ```text
-Phone / desktop browser
-  ├─ index.html                 Theme preload, PWA entry point
-  ├─ css/styles.css             Responsive components and theme tokens
-  └─ Vanilla JS ES modules
-       ├─ js/app.js             Routes, screens, forms and UI interactions
+Phone / browser
+  ├─ index.html                 Early theme preload and PWA entry point
+  ├─ css/styles.css             Responsive layout, inline editors and theme tokens
+  └─ Vanilla JavaScript ES modules
+       ├─ js/app.js             Routes, screens, forms, state and UI interactions
        ├─ js/services/store.js  Demo Mode / Supabase data adapter
        ├─ js/supabase-client.js Lazy Supabase client
-       └─ js/config.js          Supabase URL, publishable key, Demo Mode flag
+       └─ js/config.js          Supabase URL, publishable key and Demo Mode flag
                  │
                  ▼
               Supabase
                 ├─ Auth identities and shop memberships
-                ├─ PostgreSQL, RLS and permission-checked RPCs
+                ├─ PostgreSQL with RLS and permission-checked RPCs
                 ├─ Product image Storage
                 └─ Realtime refresh notifications
 ```
 
-The app remains a static HTML/CSS/JavaScript application hosted from a GitHub Pages-compatible relative path. No app server or new runtime dependency was added. Existing tables, UUID relationships, auth users, RLS policies and RPC signatures are retained.
+The application remains a static HTML/CSS/JavaScript app compatible with GitHub Pages. No server-side runtime or new package dependency was introduced. Database tables, IDs, UUID relationships, RPC signatures, RLS policies and user identities are unchanged by release 1.5.0.
 
-## Product-first overview
+## Mobile interaction principles in 1.5.0
 
-The home screen presents the product catalogue first: active product count, variants, categories, product images, current price or price range, and stock by unit for users with stock permission. Stock quantities are grouped only when units match. It no longer presents one combined total of pieces, metres, kilograms or other unlike units. Secondary panels show in-stock variants, out-of-stock variants and low-stock lines; sales figures appear only for users with `sales.read`.
+The central interaction rule is **act in the context where the item is already visible**. Product, stock and price operations should not make staff leave a list, search for the same item again, or move to a separate page for a small change. Long/rarely used information is progressively disclosed; common actions stay visible.
 
-## Categories, product editing and catalogue density
+## Products and product editing
 
-- The product catalogue filter is a horizontally scrollable row of compact category tiles. Each category shows product and variant counts. Multiple categories can be selected together; **All** clears the selection.
-- The product edit form uses a compact horizontal single-choice category rail. The product's current category is preselected. The selected ID is posted through the form's hidden `category_id` field, preventing category reset when another field is edited.
-- Product and variant metadata fields remain out of the way. Specifications and barcode are collapsed under variant details; product description is collapsed at the bottom of the product form.
-- Tag controls and the Tags screen are not exposed in the UI. Existing product/customer tag associations remain in storage and are preserved when records are edited; this release does not delete tag tables or links.
-- Catalogue and stock-card density can be set independently: 2–5 columns for desktop/large screens and 1–3 columns for phones. Defaults are four desktop columns and two phone columns. Values are stored in the existing `application_settings` key/value table.
+`renderInventory()` reads the existing product/category data and builds a horizontal category-filter rail. Multiple categories may be selected together; All clears the filters. Each category shows its product and variant counts.
+
+Product cards use a square aspect ratio on phone layouts and the user can set **1, 2 or 3 cards per row** using compact buttons. The phone preference is stored through the existing `DB.saveSettings()` settings path as `mobile_grid_columns`. Wide-screen layout uses its fixed four-column layout; users are not shown a desktop-density selector.
+
+A product card exposes **Edit** as its single primary action. There is no separate Archive or Stock control on the card. Archive is available within the product edit form and continues to call the existing `DB.archiveProduct()` adapter. The edit form keeps the selected category preselected and saves `category_id`; optional variant specifications/barcode and product description remain collapsed to reduce form height.
+
+Tag management controls are not exposed in the UI. Product/customer tag data already stored by the application is not deleted. Product/customer save paths continue preserving existing tag associations rather than silently clearing them.
 
 ## Stock workflow
 
-`renderStock()` reads existing product variants, stock balances and locations. Location filters are compact icon chips (All, Main Shop, Godown); stock status is a segmented All / In stock / Out of stock filter backed by actual location balances.
+`renderStock()` loads existing product variants, balances and stock locations. Location and stock-state filters remain compact controls and filter actual inventory rows.
 
-The stock table remains available on wider screens. Phone screens use compact cards. **Adjust** expands controls inside the selected row/card: Stock In/Out, exact quantity, slider, optional reason, save and a collapsed Movement History section. A location-row action already knows the variant and location, so it does not restart category/product/variant navigation. Product-card shortcuts and Replenishment shortcuts open the same item/location inline editor. The separate **Find an item** action remains as a fallback when staff start without a selected row.
+For each stock row/card, Adjust expands an editor inside that same record. The editor contains:
 
-The Find an item workflow defaults to Main Shop when a matching location exists; the Godown remains a separate reserve location. Existing location IDs are not changed. Adjustments continue through `DB.adjustStock()` and the existing `record_stock_adjustment` RPC. Database permission checks and negative-stock protection remain authoritative.
+- Stock In / Stock Out choices.
+- Slider and exact quantity input linked to one value.
+- Optional reason in a collapsed section.
+- A sticky Save adjustment action positioned above the phone bottom navigation.
+- Movement History inside a collapsed section.
 
-## Price management and billing
+After a successful operation, the affected balance is updated in the currently loaded list and the list redraws without a full route reload. The user's page position is retained. The adjustment continues through `DB.adjustStock()` and the existing `record_stock_adjustment` RPC; server-side permission checks and negative-stock protection remain authoritative.
 
-Price management expands its slider/exact editor inside the selected desktop row or phone card. It saves through the existing price update path and price history. Billing continues to request price confirmation for each item before adding it to the cart. A permitted user may adjust only that bill line; the original catalogue price remains unchanged.
+The product and replenishment shortcuts retain their selected variant/location. The separate **Find an item** fallback remains available for users starting without a selected stock row; its product stage is a vertical searchable list, not a horizontal carousel. Existing Shop/Main Shop and Godown location identities are unchanged.
 
-For Supabase mode, `complete_sale` receives the original expected price and optional `unit_price_override`, checks `price.write` on the server, calculates the bill using the actual line price and writes the actual unit price to `sale_lines`. A price override writes a linked audit event. This is covered by the carried-forward `20261214_bill_line_price_overrides.sql` migration; release 1.4.0 introduces no changes to that RPC.
+## Price management
+
+`renderPricing()` expands the slider/exact amount editor within the selected product-variant row/card. Save and Cancel are placed in a sticky action area above the phone bottom navigation. Price history is nested within the expanded editor and loads only when opened; it is no longer a separate prominent list action. Price changes still use `DB.setPrice()` and the existing price-history path.
+
+Billing retains its separate per-item price confirmation flow. Any adjusted bill price remains a one-time line-item override; the original catalogue price is not modified. Supabase mode continues to rely on the existing `complete_sale` RPC and `price.write` backend authorization introduced in the earlier migration.
 
 ## Cashbook
 
-The cashbook keeps per-worker credit/debit entries, append-only corrections, opening/closing carry-forward, worker filtering, CSV and print. Multi-day filters show the period history in a table. When the selected range is exactly one business date, transaction history is grouped by local hour; each transaction displays its local time to seconds, direction, description, amount and correction action where permitted. The daily balance summary remains visible above the hourly timeline.
+Cashbook Records and Worker Comparison are native collapsible sections. Cashbook Records contains export actions, period/worker/date filters, daily balances and transaction history. Worker Comparison is collapsed by default for owners to reduce initial page height. The print action expands the required sections before opening the print view.
 
-The Transactions CSV, Balance CSV and Print controls wrap responsively on narrow screens rather than overlapping.
+When the selected date range is exactly one date, the transaction history is grouped by local hour and each record displays its local transaction time. Multi-day periods continue to use the period history layout. Daily opening/closing and carry-forward calculations remain in the existing cashbook data path.
 
-## Appearance and display preferences
+## Theme and display preferences
 
-Settings stores these values in the existing `application_settings` table:
+The theme settings use the existing `application_settings` storage path and local appearance cache. The user can customize:
 
-- `accent_color` — primary actions, active navigation, selected tiles and sliders.
-- `sidebar_color` — navigation background, with text contrast chosen automatically.
-- `light_background` / `dark_background` — page backgrounds.
-- `light_surface` / `dark_surface` — cards, panels, modal and top-bar surfaces.
-- `light_ink` / `dark_ink`, `light_muted` / `dark_muted`, `light_line` / `dark_line` — main text, secondary text and borders in each mode. The settings UI keeps these advanced controls collapsed by default.
-- `catalog_columns` / `mobile_grid_columns` — card density.
+- Accent colour and sidebar background.
+- Light-mode page background, surface, main text, muted text and border colours.
+- Dark-mode page background, surface, main text, muted text and border colours.
+- Phone product-card density (1, 2 or 3 per row).
 
-`index.html` reads the local appearance cache before CSS loads to avoid a default-green flash. `js/app.js` loads saved application settings on startup and recalculates the accent and its readable foreground colour. Light/Dark mode remains user-selectable. Success, warning and error indicators retain separate semantic colours rather than inheriting the accent.
+Advanced text/muted/border controls remain collapsed in Settings. **Reset professional defaults** saves the release defaults for both themes and returns phone density to two cards per row. Accent-button and sidebar foreground colours are chosen using contrast calculations. `index.html` applies the cached theme before the main stylesheet to reduce flash on initial load. The startup preload was corrected in this release to remove a stale undefined `oldVars` reference that could interrupt the early colour setup.
 
-## Cash, stock and security model preserved
+## PWA and cache
 
-- Product images remain attached at product level and are reused across screens.
-- Stock balances remain keyed by `(variant_id, location_id)` with append-only stock movements.
-- Sales, payments, transfers, purchases and stock adjustments continue through existing adapter/RPC operations.
-- Existing Owner, Manager and Worker roles and permission checks are unchanged.
-- Realtime refresh is deferred while the user has an active modal or bill cart.
-- The PWA service worker caches the app shell only; it does not queue transactions offline.
+The service worker shell cache is `cmw-app-v1.5.0`. It continues caching the app shell and static assets only; it does not queue financial or stock transactions offline.
 
-## Files changed in release 1.4.0
+## Files changed in release 1.5.0
 
-- `js/app.js`: product category tile selection, unit-aware stock summary, product-first dashboard, existing inline stock/price/cashbook interactions.
-- `css/styles.css`: category rail, editable card density, theme surfaces, responsive stock/cashbook layouts and compact category tiles.
-- `index.html`: early theme preload with contrast-aware accent/sidebar foregrounds.
-- `sw.js`: cache key bumped to `cmw-app-v1.4.0`.
-- `package.json`: version set to `1.4.0`.
-- `tests/demo-workflows.mjs`: regression assertions for category selection, tag UI removal, unit-safe stock summaries, permission-aware dashboard and single-day cashbook timeline.
-- `README.md` and `docs/*`: updated implementation, architecture, deployment and testing notes.
+- `index.html`: corrected early theme preload and saved palette restoration.
+- `js/app.js`: phone-only density buttons; product card action simplification; archive action within edit; inline stock adjustment refresh behavior; inline price history; reset-to-default theme action; collapsible cashbook records/worker comparison.
+- `css/styles.css`: square phone cards, compact 1/2/3 density presentation, sticky stock/price action areas, vertical item finder and collapsible ledger styling.
+- `sw.js`: cache key bumped to `cmw-app-v1.5.0`.
+- `package.json`: version set to `1.5.0`.
+- `tests/demo-workflows.mjs`: additional mobile UI and theme-preload regression assertions alongside existing Demo Mode workflow tests.
+- `README.md` and `docs/*`: release-specific architecture, deployment and test notes.
 
 ## Database impact
 
-**No new SQL migration is required for release 1.4.0.** The release uses existing categories and `application_settings` key/value rows. It does not add, remove, rename or truncate tables/columns, change RPC signatures, modify RLS policies, or delete existing records. Existing tag associations are retained but hidden from the application UI.
+**No SQL migration is required for release 1.5.0.** No table, column, RPC, RLS policy, identifier or stored record is added, removed or modified by this release. The application uses the existing settings store for phone grid and appearance preferences.
 
-For a production project, the earlier `20261213_cashbook_audit_permissions.sql` and `20261214_bill_line_price_overrides.sql` migrations remain prerequisites for the corresponding earlier features if they have not already been applied. Do not rerun `supabase/setup.sql` on a populated database.
+The earlier `20261213_cashbook_audit_permissions.sql` and `20261214_bill_line_price_overrides.sql` migrations remain prerequisites for the corresponding features if they have not already been applied. Do not rerun `supabase/setup.sql` on a populated production database.

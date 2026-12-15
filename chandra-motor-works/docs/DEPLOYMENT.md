@@ -1,42 +1,49 @@
-# Deployment guide — release 1.4.0
+# Deployment — release 1.5.0
 
-## Before replacing the hosted front end
+## Before replacing the current site
 
-1. Download the current GitHub repository as a rollback copy.
-2. Take a Supabase backup using your normal project backup process.
-3. Confirm that `js/config.js` in the build contains the correct Supabase project URL and publishable/anon key, and that `DEMO_MODE=false` for production. Never add a service-role key to the front end.
+1. Keep a copy of the currently deployed repository for rollback.
+2. Confirm you have a Supabase backup using your normal project backup process.
+3. Review `js/config.js`. Confirm the production Supabase URL and publishable/anon key are correct and `DEMO_MODE=false`. Never place a service-role key in the browser application.
 
 ## Database migration status
 
-**Release 1.4.0 needs no SQL migration.** It only uses existing product/category/variant/stock data and existing `application_settings` key/value rows. It does not add columns, tables, RPCs or policies.
+**Release 1.5.0 needs no SQL migration.** It only uses the existing settings, product, stock, price and cashbook paths. It does not add or alter database tables, columns, RPC signatures or policies.
 
-Keep the previous migration prerequisites:
+Earlier migration prerequisites remain:
 
-- `supabase/migrations/20261213_cashbook_audit_permissions.sql` is needed for the existing cashbook/audit/role-permission features if it has not already been applied.
-- `supabase/migrations/20261214_bill_line_price_overrides.sql` is needed for the previous bill-line price override feature if it has not already been applied.
+- `supabase/migrations/20261213_cashbook_audit_permissions.sql` for cashbook/audit/role-permission features, if not already applied.
+- `supabase/migrations/20261214_bill_line_price_overrides.sql` for bill-line price overrides, if not already applied.
 
-Check migration history before applying either. Apply a missing migration once in staging first. Do not run `supabase/setup.sql` over an existing populated production database.
+Check Supabase migration history before applying either. Apply a missing migration once in staging first. Do not run `supabase/setup.sql` over an existing populated database.
 
-## Replace the GitHub Pages front end
+## Replace the GitHub Pages frontend
 
-1. Keep a copy of the current deployed repository for rollback.
-2. Extract `chandra-motor-works-v1.4.0.zip`.
-3. Upload the **contents** of the included project folder to the same GitHub Pages repository root. `index.html` must remain at the root, with `assets/`, `css/`, `docs/`, `js/`, `supabase/`, `tests/`, `.nojekyll`, `manifest.webmanifest` and `sw.js` beside it.
-4. Keep the production Supabase URL and publishable/anon key in `js/config.js`. The repository ZIP from this build retains the supplied project configuration; verify it before committing.
-5. Commit and push through the same branch/deployment workflow already used by GitHub Pages.
-6. Wait for the new Actions run to complete, then open the published URL. The service worker cache key is `cmw-app-v1.4.0`. Close old tabs/installed app windows, reopen the site and refresh if an old shell is still shown.
-7. Sign in with staging Owner, Manager and Worker accounts. Verify product-category editing, stock adjustments at both locations, price editing permissions, billing, cashbook filters and exports before production rollout.
+1. Extract `chandra-motor-works-v1.5.0.zip`.
+2. Upload the **contents** of the included `chandra-motor-works/` folder to the same GitHub Pages repository root. `index.html` must remain at the root. Keep `assets/`, `css/`, `docs/`, `js/`, `supabase/`, `tests/`, `.nojekyll`, `manifest.webmanifest` and `sw.js` in place.
+3. Keep the correct production `js/config.js` values. Verify the project URL, publishable/anon key and `DEMO_MODE=false` before committing.
+4. Commit and push through the existing GitHub Pages workflow.
+5. The service-worker cache version is `cmw-app-v1.5.0`. After deployment, close old tabs/installed app windows and reopen the published URL. Refresh if an older cached shell remains.
+6. Test with staging Owner, Manager and Worker accounts before production use. Verify their different access levels for stock, prices, billing, cashbook and audit screens.
 
-## Local preview
+### GitHub Pages artifact reminder
 
-Do not open `index.html` directly with a `file://` URL. Use VS Code Live Server or run:
+For `actions/deploy-pages@v5`, the deployment step must resolve exactly one Pages artifact. If the upload action uses a customized artifact name, set the same name on the deploy action. Avoid uploading two artifacts with the same name in a single workflow run, which causes the “Multiple artifacts named github-pages” failure.
+
+## Local preview and checks
+
+Use Node.js 20 or later:
 
 ```bash
+npm test
+node --check js/app.js
+node --check js/services/store.js
+node --check sw.js
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000`.
+Open `http://localhost:8000`; do not use a `file://` URL.
 
 ## Rollback
 
-For a front-end rollback, restore the previous static project version from the saved repository copy. Release 1.4.0 makes no database schema or stored-record changes, so no database rollback is required for this release.
+Restore the saved previous front-end files and redeploy. Release 1.5.0 makes no database schema or stored-record changes, so no database rollback is required for this release.

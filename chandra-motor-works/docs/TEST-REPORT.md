@@ -1,38 +1,46 @@
-# Test report — release 1.4.0
+# Test report — release 1.5.0
 
-## Automated checks completed in this build
+## Automated checks completed
 
 | Check | Result |
 |---|---|
+| `npm test` Demo Mode workflow suite | Passed |
 | `node --check js/app.js` | Passed |
 | `node --check js/services/store.js` | Passed |
 | `node --check sw.js` | Passed |
 | Inline `index.html` startup script syntax (`node --check`) | Passed |
-| `npm test` Demo Mode workflow suite | Passed |
-| Product category tile markup, multi-select rail and product edit category persistence assertions | Passed (source regression tests) |
-| Product and customer tag UI removal plus existing tag metadata preservation assertions | Passed (source regression tests) |
-| Unit-aware product stock summary assertion | Passed (source regression test) |
-| Dashboard permission-aware stock/sales loading assertion | Passed (Demo Mode data-adapter test) |
-| Full appearance palette settings persistence and early-load restoration assertions | Passed (source regression tests) |
-| Stock row inline adjustment and Replenishment exact variant/location shortcuts | Passed (source regression tests) |
-| Billing line-price override, audit and unchanged catalogue price | Passed (Demo Mode workflow test) |
-| Cashbook one-day hourly grouping and local transaction-time assertions | Passed (source regression tests) |
-| Cashbook credit/debit/correction, date filtering and balance carry-forward | Passed (Demo Mode workflow tests) |
-| CSS parser (`tinycss2`) | Passed: 657 rules parsed, zero parse errors |
+| CSS parser (`tinycss2`) | Passed; 715 rules parsed, zero parse errors |
+| Stock in-place update and sticky save source regression | Passed |
+| Vertical Find an item product list source regression | Passed |
+| Product-card Edit-only/archive-in-edit source regression | Passed |
+| Phone-only 1/2/3 density and square-card source regression | Passed |
+| Inline price history and sticky save source regression | Passed |
+| Cashbook Records / Worker Comparison collapsible section source regression | Passed |
+| Single-day hourly cashbook grouping and local-time source regression | Passed |
+| Theme reset, Light/Dark palette persistence and contrast source regression | Passed |
+| Early theme preload undefined-variable regression | Passed |
+| ZIP integrity | Passed |
 
-## What Demo Mode tests exercise
+## Demo Mode workflow coverage
 
-The workflow suite uses the application's actual Demo Mode data adapter. It creates products/variants and opening stock, changes prices and price history, adjusts stock and rejects negative balances, calculates replenishment, completes sales and one-time bill-line price overrides, checks audit records and date ranges, collects payments, prevents overpayment/duplicate bills, completes transfers and purchase receipt, validates customer phones, tests dashboard permission options and exercises cashbook corrections/carry-forward and role permission persistence.
+The existing Demo Mode test suite exercises the application's data adapter for product/variant creation, category assignment, price changes/history, stock adjustment and negative-stock rejection, replenishment, sale totals and line-price overrides, audit activity, payment collection, transfers, purchase receipt, customer validation, settings persistence, cashbook corrections/carry-forward and role-permission persistence. The 1.5.0 source assertions add checks for the mobile UX changes described above.
 
-## Browser / visual limitation
+These tests do not represent a live Supabase test. The UI source assertions verify expected markup/handlers/CSS rules; they do not reproduce real finger interaction in a phone browser.
 
-The release was reviewed at source and responsive-CSS level. A headless Chromium load attempt timed out in this environment before a browser-driven interaction run could be completed. Therefore, category tile tapping, actual touch target feel, responsive overflow, modal rendering and one-day cashbook visual layout have **not** been marked as interactive browser tests. Please validate on the actual Android phone after deployment.
+## Browser and device limitation
+
+A headless Chromium launch was attempted against a local HTTP server, but the browser process did not complete its initial load in this environment. Therefore, full interactive testing of touch targets, sticky behavior during real scrolling, viewport overflow, keyboard behavior, and visual appearance on an actual Android phone remains **not tested**. Source-level and CSS parser checks passed, but they are not a substitute for physical-device verification.
 
 ## Not tested against production services
 
-- No connection to the live Supabase project was available. No live SQL migration was run because this release has no new migration.
-- Production RLS and Owner/Manager/Worker access, live stock transactions, audit actor/timestamp values, Storage, Realtime and payment/billing data were not tested against the real shop database.
-- Actual Android PWA install/update, physical printer/browser print output, and a second device were not tested.
-- GitHub Pages deployment was not performed in this environment.
+- Live Supabase connectivity and SQL execution.
+- Production RLS and Owner/Manager/Worker access using the actual shop accounts.
+- Live stock adjustments, price changes, audit records, Storage and Realtime.
+- Actual Android PWA install/update and physical printer output.
+- GitHub Pages deployment from the user's repository.
 
-Do not interpret the untested items as passed. Use a staging Supabase project and a phone test before relying on the updated front end for live shop operations.
+No live database credentials were available in this build environment. No database migration was executed, because release 1.5.0 adds no migration.
+
+## Suggested staging acceptance pass
+
+On the actual Android phone, use staging accounts to: change the phone grid density; edit a product and archive it from inside Edit; adjust the same stock row repeatedly without losing its visible context; edit a price and open its history only when needed; reset the theme; expand/collapse cashbook records; and confirm the one-day cashbook view shows the transaction time for each entry. Then verify the same actions under Worker and Manager permissions before production deployment.

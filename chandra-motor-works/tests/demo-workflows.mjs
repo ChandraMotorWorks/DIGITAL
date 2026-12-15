@@ -16,11 +16,15 @@ assert.match(appSource, /details class=\"optional-fields product-optional\"/, 'p
 assert.match(appSource, /details class=\"optional-fields variant-optional\"/, 'variant specifications and barcode are collapsed by default');
 assert.match(appSource, /data-stock-adjust=\"\$\{esc\(key\)\}\"/, 'stock rows expose direct inline adjustment actions');
 assert.match(appSource, /data-inline-stock-save/, 'stock adjustment form expands inside the existing stock row/card');
+assert.match(appSource, /s\.quantity=Number\(s\.quantity\|\|0\)\+delta;activeAdjustKey=null;toast\('Stock updated'\);draw\(\)/, 'stock adjustment updates the row without a full page reload');
+assert.match(appSource, /stock-find-product-list/, 'Find an item uses a vertical searchable list');
+assert.match(cssSource, /\.inline-stock-footer\{position:sticky/, 'stock save remains visible while adjusting');
+
 assert.match(appSource, /initial\.variantId\?products\.find\(p=>p\.variants\.some\(v=>v\.id===initial\.variantId\)\)/, 'variant-based shortcuts resolve the owning product before opening the adjustment stage');
 assert.match(appSource, /stock-mobile-card/, 'stock list has a mobile card layout');
 assert.match(appSource, /function productStockSummary\(product\)[\s\S]*const key=unit\.toLowerCase\(\)/, 'product stock summaries aggregate only matching units');
 assert.match(appSource, /data-category-filter=.*products · .*variants/, 'category tiles show product and variant counts');
-assert.match(appSource, /data-product-adjust-stock/, 'product cards offer in-context stock adjustment');
+assert.doesNotMatch(appSource, /data-product-adjust-stock/, 'product cards stay focused on Edit; stock adjustments remain in Stock');
 assert.match(appSource, /data-replenish-adjust/, 'replenishment actions can launch the matching inline stock adjustment');
 assert.match(appSource, /detail:\{variantId,locationId\}/, 'replenishment shortcut carries its exact variant and location into Stock');
 assert.match(appSource, /<div class=\"mobile-card-list\">/, 'mobile-first list cards are available for operational records');
@@ -34,21 +38,35 @@ for (const [name, next] of [
   assert.match(functionSource(name, next), /mobile-card-list/, `${name} has an action-first mobile layout`);
 }
 const productFormSource = functionSource('productForm(product=null)', 'renderInventory');
-assert.ok(productFormSource.indexOf('id="variant-list"') < productFormSource.indexOf('product-optional'), 'product notes and tags appear after the variant list');
+assert.ok(productFormSource.indexOf('id="variant-list"') < productFormSource.indexOf('product-optional'), 'product notes appear after the variant list');
+assert.match(productFormSource, /id="archive-product"/, 'archive is available inside product editing rather than on the card');
 assert.match(appSource, /data-receive-purchase/, 'purchase receiving action is present on mobile cards as well as desktop rows');
 assert.match(appSource, /data-collect-payment/, 'bill-history collection action is present on mobile cards as well as desktop rows');
 assert.match(cssSource, /\.list-desktop\{display:none\}/, 'wide data tables are replaced by mobile action cards at phone breakpoints');
 assert.match(appSource, /if\(found\)addButton\.click\(\)/, 'billing variant selection opens price confirmation directly');
-assert.match(cssSource, /\.stock-mobile-list\{display:grid;grid-template-columns:repeat\(var\(--mobile-grid-columns,2\)/, 'mobile stock cards use the configured grid density');
+assert.match(cssSource, /\.stock-mobile-list\{grid-template-columns:1fr!important/, 'stock records stay in a readable single-column phone list');
 assert.match(cssSource, /\.cashbook-export-actions\{display:grid;grid-template-columns:repeat\(2/, 'cashbook actions wrap into a mobile grid instead of overlapping');
 assert.match(cssSource, /\.sidebar\{background:var\(--sidebar-bg\)/, 'sidebar background follows the configurable theme');
-assert.match(appSource, /light_ink:'#17251f'.*dark_ink:'#e7eee9'.*light_muted:.*dark_muted:.*light_line:.*dark_line:/, 'light and dark text, muted text and border colours are configurable');
+assert.match(appSource, /light_ink:'#1f2937'.*dark_ink:'#edf2f7'.*light_muted:.*dark_muted:.*light_line:.*dark_line:/, 'Light and Dark defaults use a restrained neutral palette');
 assert.match(appSource, /'light_ink','dark_ink','light_muted','dark_muted','light_line','dark_line'/, 'all advanced palette settings are persisted');
+assert.match(appSource, /reset-appearance[\s\S]*Restore professional appearance defaults/, 'appearance settings provide a reset to professional defaults');
+assert.match(appSource, /data-catalog-mobile-columns/, 'catalogue phone grid uses one-tap 1/2/3 column buttons');
+assert.doesNotMatch(appSource, /id="catalog-columns"|settings-catalog-columns|Desktop \//, 'there is no desktop grid density setting');
+assert.doesNotMatch(appSource, /catalog_columns/, 'desktop grid density is not stored as a user preference');
+assert.match(appSource, /#?mobile_grid_columns:'2'/, 'phone grid starts at a two-card default');
+assert.match(cssSource, /\.product-card\{aspect-ratio:1\/1/, 'phone product tiles remain square at different grid densities');
+const pricingSource = functionSource('renderPricing(el)', 'renderStock');
+assert.match(pricingSource, /details class=\"inline-price-history\"/, 'price history is available inside the expanded price editor');
+assert.doesNotMatch(pricingSource, /data-price-history=/, 'price history is not a separate list action');
+assert.match(cssSource, /\.inline-editor-actions\{position:sticky/, 'price save remains visible while editing');
+
 assert.match(indexSource, /appearance\.dark_ink.*appearance\.light_ink/, 'startup restores selected text colours before the app renders');
 assert.match(indexSource, /appearance\.dark_line.*appearance\.light_line/, 'startup restores selected border colours before the app renders');
 assert.match(cssSource, /\.product-category-picker\{display:flex;gap:7px;overflow-x:auto/, 'product edit category choices are horizontally scrollable');
 assert.match(appSource, /contrast\(currentAccent,'#ffffff'\)/, 'accent text colour is selected using contrast rather than a fixed text colour');
 const cashbookSource = functionSource('renderCashbook(el)', 'renderAudit');
+assert.match(cashbookSource, /details class="panel cashbook-ledger" open/, 'cashbook records can be expanded and collapsed');
+assert.match(cashbookSource, /details class="panel cashbook-worker-comparison"/, 'worker comparison is a secondary collapsible block');
 assert.match(cashbookSource, /if\(from===to\)[\s\S]*cashbook-hour-group/, 'one-day cashbook history is grouped by hour');
 assert.match(cashbookSource, /toLocaleTimeString\('en-IN',[\s\S]*second:'2-digit'/, 'single-day cashbook entries show exact transaction time');
 
